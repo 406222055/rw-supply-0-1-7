@@ -131,7 +131,7 @@ main {
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(6, minmax(140px, 1fr));
+  grid-template-columns: repeat(7, minmax(120px, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -299,6 +299,33 @@ th {
 .pill.red {
   color: #8e2f2f;
   background: #f7dfdf;
+}
+
+.metric.timeout {
+  border-color: var(--red);
+  background: #fef5f5;
+}
+
+.metric.timeout strong {
+  color: var(--red);
+}
+
+.order-card.timeout {
+  border-color: var(--red);
+  background: #fef5f5;
+  box-shadow: 0 14px 36px rgba(184, 71, 71, 0.12);
+}
+
+.order-card.timeout .order-total {
+  color: var(--red);
+}
+
+tr.timeout-row {
+  background: #fff5f5;
+}
+
+tr.timeout-row td {
+  border-bottom-color: #f0c8c8;
 }
 
 .form {

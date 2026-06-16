@@ -7,6 +7,7 @@ const PORT = Number(process.env.PORT || 5186);
 const DATA_FILE = path.join(__dirname, 'data.json');
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 const STATUS_FLOW = ['待供应确认', '已备货', '已到团点', '已核销'];
+const TIMEOUT_HOURS = 48;
 
 function readData() {
   return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
@@ -90,13 +91,25 @@ function getProduct(data, id) {
   return data.products.find(item => item.id === Number(id));
 }
 
+function calcWaitHours(order) {
+  if (order.status !== '待供应确认') {
+    return 0;
+  }
+  const created = new Date(order.createdAt);
+  const diff = (Date.now() - created.getTime()) / 3600000;
+  return Math.max(0, Number(diff.toFixed(1)));
+}
+
 function enrichOrder(order, data) {
   const leader = getLeader(data, order.leaderId);
+  const waitHours = calcWaitHours(order);
   return {
     ...order,
     leaderName: leader ? leader.name : '未知团长',
     community: leader ? leader.community : '',
     address: leader ? leader.address : '',
+    waitHours,
+    timeout: waitHours > TIMEOUT_HOURS,
     items: order.items.map(item => {
       const supplier = getSupplier(data, item.supplierId);
       return {
@@ -121,7 +134,8 @@ function buildSummary(data) {
     waitingLeaderCount: data.orders.filter(order => order.status === '已备货').length,
     finishedCount: data.orders.filter(order => order.status === '已核销').length,
     lowStockCount: data.products.filter(item => item.stock <= item.minStock).length,
-    totalSales: Number(totalSales.toFixed(2))
+    totalSales: Number(totalSales.toFixed(2)),
+    timeoutOrderCount: data.orders.filter(order => calcWaitHours(order) > TIMEOUT_HOURS).length
   };
 }
 
@@ -130,6 +144,7 @@ function buildSupplyTasks(data) {
   data.orders
     .filter(order => order.status === '待供应确认')
     .forEach(order => {
+      const orderTimeout = calcWaitHours(order) > TIMEOUT_HOURS;
       order.items.forEach(item => {
         const key = `${item.supplierId}-${item.productId}`;
         const supplier = getSupplier(data, item.supplierId);
@@ -142,10 +157,16 @@ function buildSupplyTasks(data) {
           category: product ? product.category : '',
           unit: item.unit,
           quantity: 0,
-          orderCount: 0
+          orderCount: 0,
+          timeoutCount: 0,
+          hasTimeout: false
         };
         current.quantity += Number(item.quantity);
         current.orderCount += 1;
+        if (orderTimeout) {
+          current.timeoutCount += 1;
+          current.hasTimeout = true;
+        }
         rows.set(key, current);
       });
     });

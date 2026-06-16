@@ -114,25 +114,33 @@ function renderMetrics() {
     ['订单数', state.summary.orderCount || 0],
     ['销售额', money(state.summary.totalSales)],
     ['待供应确认', state.summary.waitingSupplyCount || 0],
+    ['超时订单', state.summary.timeoutOrderCount || 0],
     ['团长待处理', state.summary.waitingLeaderCount || 0],
     ['在售商品', state.summary.activeProductCount || 0],
     ['库存预警', state.summary.lowStockCount || 0]
   ];
-  $('#metrics').innerHTML = rows.map(([label, value]) => `<div class="metric"><span>${label}</span><strong>${value}</strong></div>`).join('');
+  $('#metrics').innerHTML = rows.map(([label, value]) => {
+    const cls = label === '超时订单' && Number(value) > 0 ? ' metric timeout' : '';
+    return `<div class="metric${cls}"><span>${label}</span><strong>${value}</strong></div>`;
+  }).join('');
 }
 
 function renderSupplyTasks() {
   $('#supplyRows').innerHTML = state.supplyTasks.length
     ? state.supplyTasks
         .map(
-          item => `
-            <tr>
+          item => {
+            const rowCls = item.hasTimeout ? ' class="timeout-row"' : '';
+            const timeoutLabel = item.hasTimeout ? `<span class="pill red">超时${item.timeoutCount}单</span>` : '';
+            return `
+            <tr${rowCls}>
               <td>${escapeHtml(item.supplierName)}</td>
               <td>${escapeHtml(item.productName)}<br /><span class="pill">${escapeHtml(item.category)}</span></td>
               <td>${item.quantity} ${escapeHtml(item.unit)}</td>
-              <td>${item.orderCount}</td>
+              <td>${item.orderCount} ${timeoutLabel}</td>
             </tr>
-          `
+          `;
+          }
         )
         .join('')
     : '<tr><td colspan="4">暂无待供应确认的商品</td></tr>';
@@ -209,8 +217,13 @@ function renderOrders() {
   $('#orderList').innerHTML = state.orders.length
     ? state.orders
         .map(
-          order => `
-            <article class="order-card">
+          order => {
+            const waitPill = order.status === '待供应确认'
+              ? `<span class="pill ${order.timeout ? 'red' : 'amber'}">${order.timeout ? '已超时' : '等待中'} ${order.waitHours}h</span>`
+              : '';
+            const cardCls = order.timeout ? ' order-card timeout' : '';
+            return `
+            <article class="order-card${cardCls}">
               <div class="order-top">
                 <div>
                   <h3>${escapeHtml(order.orderNo)}</h3>
@@ -226,11 +239,13 @@ function renderOrders() {
               </div>
               <div class="meta">
                 <span class="pill ${statusTone[order.status] || ''}">${escapeHtml(order.status)}</span>
+                ${waitPill}
                 <span class="pill">${escapeHtml(order.address)}</span>
               </div>
               <div class="order-actions">${actionButtons(order)}</div>
             </article>
-          `
+          `;
+          }
         )
         .join('')
     : '<div class="empty">暂无订单</div>';
